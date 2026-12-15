@@ -1,0 +1,162 @@
+# ============================================================================
+#  产业链定义文件  ——  这是整个系统的核心知识库
+# ============================================================================
+#
+#  设计思路：
+#  把 AI / 半导体产业链拆成若干「层」，按 flow 从下游（算力需求）一直
+#  追溯到上游（原材料）。每一层挂上若干「可观察标的」（股票 / ETF / 期货），
+#  系统用这些标的的真实行情来反映该层的冷热。
+#
+#  flow 字段 = 该层在产业链中的位置：
+#     flow 越小 → 越靠近下游（最终需求 / 应用）
+#     flow 越大 → 越靠近上游（越接近最原始的材料）
+#  这样「从应用追溯到原材料」就是 flow 递增的方向。
+#
+#  group 字段 = 属于哪条产业链：
+#     semiconductor → 半导体主链
+#     power         → 数据中心电力（AI 的隐藏上游，算力的真正瓶颈是电）
+#
+#  focus: true  = 你最想盯紧、值得做最细分析的核心标的。
+#
+#  market 字段：US=美股  EU=欧股  ASIA=亚洲  FUT=期货/大宗商品
+#
+#  ★ 想增删标的，直接改这个文件即可，代码会自动适配。欧股用交易所后缀：
+#    .DE=德国XETRA  .PA=巴黎  .AS=阿姆斯特丹  .L=伦敦  .MI=米兰
+#    亚洲：.KS=韩国  .T=东京  .TW=台湾
+# ============================================================================
+
+meta:
+  name: "AI 与半导体产业链"
+  description: "从算力需求追溯到芯片、设备、材料，直至铜/金/稀土等原材料与电力"
+  currency_note: "标的跨美元/欧元/日元等多币种，涨跌幅按各自本币计，仅作相对强弱参照"
+
+# ---- 大盘与板块基准（用于判断「今天整个市场是什么环境」）----
+benchmarks:
+  - {symbol: "^GSPC",    name: "标普500",        market: US}
+  - {symbol: "^IXIC",    name: "纳斯达克综合",    market: US}
+  - {symbol: "^GDAXI",   name: "德国DAX",         market: EU}
+  - {symbol: "^STOXX50E", name: "欧洲斯托克50",   market: EU}
+  - {symbol: "^SOX",     name: "费城半导体指数",  market: US, note: "半导体板块的温度计"}
+  - {symbol: "^VIX",     name: "VIX恐慌指数",     market: US, note: "升=避险情绪，技术信号可靠性下降"}
+
+# ============================================================================
+#  产业链各层
+# ============================================================================
+layers:
+
+  # -------------------- 半导体主链 --------------------
+
+  - id: downstream_demand
+    name: "下游 · 算力需求与应用"
+    group: semiconductor
+    flow: 1
+    desc: "买走 AI 算力的超大规模云厂商与应用软件，需求的源头"
+    tickers:
+      - {symbol: "MSFT",   name: "微软",       market: US, note: "Azure", focus: true}
+      - {symbol: "AMZN",   name: "亚马逊",     market: US, note: "AWS"}
+      - {symbol: "GOOGL",  name: "谷歌",       market: US, note: "GCP / 自研TPU"}
+      - {symbol: "META",   name: "Meta",       market: US}
+      - {symbol: "ORCL",   name: "甲骨文",     market: US, note: "云算力扩张"}
+      - {symbol: "SAP.DE", name: "SAP",        market: EU, note: "欧洲企业软件/AI"}
+
+  - id: chip_design
+    name: "芯片设计 · Fabless"
+    group: semiconductor
+    flow: 2
+    desc: "设计 GPU / AI 加速器 / 网络芯片，不自己造，外包给代工厂"
+    tickers:
+      - {symbol: "NVDA",   name: "英伟达",     market: US, note: "GPU龙头", focus: true}
+      - {symbol: "AMD",    name: "AMD",        market: US, note: "MI系列", focus: true}
+      - {symbol: "AVGO",   name: "博通",       market: US, note: "定制ASIC/网络", focus: true}
+      - {symbol: "MRVL",   name: "Marvell",    market: US, note: "定制/网络芯片"}
+      - {symbol: "IFX.DE", name: "英飞凌",     market: EU, note: "功率半导体(德)"}
+
+  - id: memory
+    name: "存储 · HBM 高带宽内存"
+    group: semiconductor
+    flow: 3
+    desc: "AI 芯片的关键配套，HBM 直接决定算力上限"
+    tickers:
+      - {symbol: "MU",        name: "美光",        market: US, note: "HBM/DRAM", focus: true}
+      - {symbol: "000660.KS", name: "SK海力士",    market: ASIA, note: "HBM龙头(韩)"}
+      - {symbol: "005930.KS", name: "三星电子",    market: ASIA, note: "内存+代工(韩)"}
+
+  - id: foundry
+    name: "晶圆代工 · 制造"
+    group: semiconductor
+    flow: 4
+    desc: "把设计变成实物芯片，先进制程几乎是台积电一家的天下"
+    tickers:
+      - {symbol: "TSM",     name: "台积电(ADR)", market: US,   note: "先进制程龙头", focus: true}
+      - {symbol: "2330.TW", name: "台积电(台股)", market: ASIA, note: "本地交叉验证用"}
+
+  - id: equipment
+    name: "半导体设备 · 卡脖子环节"
+    group: semiconductor
+    flow: 5
+    desc: "光刻/刻蚀/检测设备，技术壁垒极高，欧美日垄断"
+    tickers:
+      - {symbol: "ASML",    name: "ASML(ADR)",    market: US, note: "EUV光刻独家", focus: true}
+      - {symbol: "ASML.AS", name: "ASML(阿姆)",   market: EU, note: "欧股本体", focus: true}
+      - {symbol: "AMAT",    name: "应用材料",     market: US}
+      - {symbol: "LRCX",    name: "泛林",         market: US, note: "刻蚀"}
+      - {symbol: "KLAC",    name: "科磊",         market: US, note: "检测"}
+      - {symbol: "ASM.AS",  name: "ASM Intl",     market: EU, note: "沉积设备(荷)"}
+      - {symbol: "BESI.AS", name: "BE Semi",      market: EU, note: "封装设备(荷)"}
+
+  - id: materials
+    name: "半导体材料 · 硅片/化学/气体"
+    group: semiconductor
+    flow: 6
+    desc: "硅片、光刻胶、特种气体，日本与欧洲企业主导"
+    tickers:
+      - {symbol: "4063.T", name: "信越化学",   market: ASIA, note: "硅片/光刻胶(日)"}
+      - {symbol: "3436.T", name: "SUMCO",      market: ASIA, note: "硅片(日)"}
+      - {symbol: "LIN",    name: "林德气体",   market: US,   note: "工业/特种气体"}
+      - {symbol: "AI.PA",  name: "液化空气",   market: EU,   note: "特种气体(法)"}
+
+  - id: raw_materials
+    name: "上游 · 原材料（追到底）"
+    group: semiconductor
+    flow: 7
+    desc: "铜、金、银、稀土——芯片与电网共同的最原始投入"
+    tickers:
+      - {symbol: "HG=F", name: "铜期货",       market: FUT, note: "互连/封装/电网", focus: true}
+      - {symbol: "FCX",  name: "自由港(铜矿)",  market: US,  note: "铜的股票代理"}
+      - {symbol: "GC=F", name: "黄金期货",      market: FUT, note: "封装键合"}
+      - {symbol: "SI=F", name: "白银期货",      market: FUT, note: "电子/光伏导电"}
+      - {symbol: "MP",   name: "MP稀土",        market: US,  note: "稀土磁材"}
+      - {symbol: "REMX", name: "稀土ETF",       market: US,  note: "稀土篮子"}
+
+  # -------------------- 电力并行链（AI 的隐藏上游）--------------------
+
+  - id: power_equipment
+    name: "电力设备 · 数据中心侧"
+    group: power
+    flow: 1
+    desc: "数据中心的供电与散热，AI 扩张的直接受益环节"
+    tickers:
+      - {symbol: "VRT",   name: "Vertiv",       market: US, note: "数据中心电源/散热", focus: true}
+      - {symbol: "ETN",   name: "伊顿",         market: US, note: "电气设备"}
+      - {symbol: "SU.PA", name: "施耐德电气",   market: EU, note: "能源管理(法)"}
+      - {symbol: "ENR.DE", name: "西门子能源",  market: EU, note: "电网/电力设备(德)"}
+
+  - id: power_generation
+    name: "发电 · 电力供应"
+    group: power
+    flow: 2
+    desc: "给数据中心供电的发电商，核电因稳定基荷而复兴"
+    tickers:
+      - {symbol: "CEG", name: "Constellation", market: US, note: "核电龙头", focus: true}
+      - {symbol: "VST", name: "Vistra",        market: US, note: "电力"}
+      - {symbol: "NRG", name: "NRG Energy",    market: US}
+
+  - id: power_fuel
+    name: "一次能源 · 最上游"
+    group: power
+    flow: 3
+    desc: "铀与天然气，电力产业链的最原始投入"
+    tickers:
+      - {symbol: "CCJ",  name: "Cameco(铀)",   market: US,  note: "铀矿龙头"}
+      - {symbol: "URA",  name: "铀矿ETF",       market: US,  note: "核燃料篮子"}
+      - {symbol: "NG=F", name: "天然气期货",   market: FUT, note: "调峰发电"}

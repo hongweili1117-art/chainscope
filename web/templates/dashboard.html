@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChainScope · 产业链监控</title>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root{
+    --bg:#0e1419; --panel:#161e26; --panel2:#1c2630; --border:#2a3744;
+    --ink:#dce4ec; --ink-dim:#8595a3; --ink-faint:#5a6873;
+    --up:#34d399; --down:#f1646c; --flat:#7a8893;
+    --accent:#c8843f; --accent2:#6ba8c4;
+    --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);
+    font-size:14px;line-height:1.5;padding:0 0 80px}
+  ::selection{background:var(--accent);color:#0e1419}
+  a{color:var(--accent2)}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{display:flex;justify-content:space-between;align-items:baseline;
+    padding:18px 28px;border-bottom:1px solid var(--border);
+    position:sticky;top:0;background:rgba(14,20,25,.92);
+    backdrop-filter:blur(8px);z-index:20}
+  .brand{font-family:var(--mono);font-size:19px;font-weight:600;letter-spacing:1px}
+  .brand-mark{color:var(--accent);margin-right:6px}
+  .brand-sub{font-family:var(--sans);font-size:12px;color:var(--ink-dim);
+    font-weight:400;letter-spacing:0;margin-left:10px}
+  .meta{font-family:var(--mono);font-size:12px;color:var(--ink-dim);text-align:right}
+  .meta .date{color:var(--ink);font-size:14px;margin-right:10px}
+
+  /* ---------- 基准条 ---------- */
+  .benchmarks{display:flex;flex-wrap:wrap;gap:1px;background:var(--border);
+    border-bottom:1px solid var(--border)}
+  .bench{flex:1;min-width:130px;background:var(--bg);padding:11px 16px;
+    display:flex;flex-direction:column;gap:3px}
+  .bench-name{font-size:11px;color:var(--ink-dim);letter-spacing:.3px}
+  .bench-val{font-family:var(--mono);font-size:16px;font-weight:600}
+
+  /* ---------- 主网格 ---------- */
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  .section-label{font-family:var(--mono);font-size:11px;color:var(--ink-faint);
+    text-transform:uppercase;letter-spacing:2px;margin:34px 0 14px}
+
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:26px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+
+  .chain-col{}
+  .col-head{display:flex;justify-content:space-between;align-items:baseline;
+    padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+  .col-title{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--ink)}
+  .col-flow{font-size:11px;color:var(--accent);letter-spacing:1px;font-family:var(--mono)}
+
+  /* 方向锚点 */
+  .flow-anchor{font-size:10px;color:var(--ink-faint);font-family:var(--mono);
+    letter-spacing:2px;padding:8px 0 8px 26px;text-transform:uppercase}
+
+  /* ---------- 产业链脊柱（招牌） ---------- */
+  .spine{position:relative;padding-left:26px}
+  .spine::before{content:"";position:absolute;left:6px;top:14px;bottom:14px;
+    width:2px;background:linear-gradient(var(--accent2),var(--accent))}
+  .layer{position:relative;margin:7px 0;padding:13px 15px;border-radius:7px;
+    border:1px solid var(--border);background:var(--panel);
+    transition:transform .12s ease,border-color .12s ease}
+  .layer:hover{transform:translateX(2px);border-color:var(--ink-faint)}
+  .layer::before{content:"";position:absolute;left:-23px;top:50%;
+    transform:translateY(-50%);width:9px;height:9px;border-radius:50%;
+    background:var(--bg);border:2px solid var(--accent)}
+  .layer-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .layer-id{display:flex;align-items:baseline;gap:9px;min-width:0}
+  .layer-flow{font-family:var(--mono);font-size:10px;color:var(--ink-faint);
+    border:1px solid var(--border);border-radius:3px;padding:1px 4px;flex-shrink:0}
+  .layer-name{font-size:14px;font-weight:600;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .layer-val{font-family:var(--mono);font-size:18px;font-weight:700;flex-shrink:0}
+  .layer-sub{font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+    margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+  .sig-badge{font-size:10px;padding:1px 6px;border-radius:3px;
+    background:var(--panel2);border:1px solid var(--border)}
+  .sig-bull{color:var(--up)} .sig-bear{color:var(--down)}
+  .layer-desc{font-size:11px;color:var(--ink-faint);margin-top:7px;line-height:1.4}
+  .layer-members{font-size:11px;color:var(--ink-dim);margin-top:6px;
+    font-family:var(--mono);line-height:1.5}
+  .mem-focus{color:var(--accent)}
+
+  /* 涨跌色 */
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--flat)}
+
+  /* ---------- 焦点个股 ---------- */
+  .focus-panel{background:var(--panel);border:1px solid var(--border);
+    border-radius:9px;padding:20px;margin-top:8px}
+  .focus-head{display:flex;justify-content:space-between;align-items:center;
+    flex-wrap:wrap;gap:12px;margin-bottom:8px}
+  .focus-head h3{font-family:var(--mono);font-size:14px;font-weight:600}
+  select{font-family:var(--mono);font-size:13px;background:var(--panel2);
+    color:var(--ink);border:1px solid var(--border);border-radius:6px;
+    padding:7px 12px;cursor:pointer;outline:none}
+  select:focus-visible{border-color:var(--accent)}
+  #chart{width:100%;height:380px;margin-top:6px}
+  .chart-hint{font-size:11px;color:var(--ink-faint);font-family:var(--mono);margin-top:4px}
+
+  /* ---------- 简报 ---------- */
+  .report{background:var(--panel);border:1px solid var(--border);
+    border-radius:9px;padding:8px 30px 30px;margin-top:8px}
+  .report h1{font-size:20px;margin:22px 0 6px;font-family:var(--mono);
+    color:var(--ink);border-bottom:1px solid var(--border);padding-bottom:10px}
+  .report h2{font-size:15px;margin:24px 0 10px;color:var(--accent);font-family:var(--mono)}
+  .report h3{font-size:13.5px;margin:16px 0 6px;color:var(--ink);font-family:var(--mono)}
+  .report p{margin:8px 0;color:var(--ink)}
+  .report ul{margin:8px 0;padding-left:20px}
+  .report li{margin:4px 0;color:var(--ink-dim)}
+  .report strong{color:var(--ink);font-weight:600}
+  .report blockquote{border-left:3px solid var(--accent);padding:6px 14px;
+    margin:10px 0;color:var(--ink-dim);background:var(--panel2);
+    border-radius:0 6px 6px 0;font-size:13px}
+  .report code{font-family:var(--mono);font-size:11px;background:var(--panel2);
+    padding:1px 5px;border-radius:3px;color:var(--accent2)}
+  .empty{color:var(--ink-faint);padding:30px 0;text-align:center;font-family:var(--mono)}
+
+  footer{text-align:center;color:var(--ink-faint);font-size:11px;
+    margin-top:40px;font-family:var(--mono);line-height:1.8}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">◢</span>CHAINSCOPE
+    <span class="brand-sub">产业链监控终端</span></div>
+  <div class="meta">
+    {% if report %}<span class="date">{{ report.date }}</span>
+    <span>更新 {{ report.created_at[11:16] }}</span>
+    {% else %}<span class="date">尚无数据</span>{% endif %}
+  </div>
+</header>
+
+{# ---------- 基准条 ---------- #}
+<section class="benchmarks">
+  {% for b in chain.benchmarks %}
+    {% set s = snapshots[b.symbol] %}
+    <div class="bench">
+      <span class="bench-name">{{ b.name }}</span>
+      <span class="bench-val chg" data-chg="{{ s.chg_1d if s and s.chg_1d is not none else '' }}">
+        {{ s.chg_1d | pct if s else "—" }}
+      </span>
+    </div>
+  {% endfor %}
+</section>
+
+<div class="wrap">
+
+  {# ---------- 产业链脊柱（招牌） ---------- #}
+  <div class="section-label">产业链分层热力 · 从需求到原材料</div>
+  <div class="grid">
+
+    {# 半导体主链 #}
+    {% set semi = analysis.layers | selectattr('group','equalto','semiconductor') | sort(attribute='flow') | list %}
+    <section class="chain-col">
+      <div class="col-head">
+        <span class="col-title">半导体主链</span>
+        <span class="col-flow">下游 ↓ 上游</span>
+      </div>
+      <div class="flow-anchor">▲ 下游 · 算力需求</div>
+      <div class="spine">
+        {% for l in semi %}
+          {% set a = l.agg %}
+          <div class="layer" data-chg="{{ a.chg_1d if a.chg_1d is not none else '' }}">
+            <div class="layer-top">
+              <div class="layer-id">
+                <span class="layer-flow">F{{ l.flow }}</span>
+                <span class="layer-name">{{ l.name }}</span>
+              </div>
+              <span class="layer-val chg" data-chg="{{ a.chg_1d if a.chg_1d is not none else '' }}">
+                {{ a.chg_1d | pct }}</span>
+            </div>
+            <div class="layer-sub">
+              <span>5日 <b class="chg" data-chg="{{ a.chg_5d if a.chg_5d is not none else '' }}">{{ a.chg_5d | pct }}</b></span>
+              <span>20日 <b class="chg" data-chg="{{ a.chg_20d if a.chg_20d is not none else '' }}">{{ a.chg_20d | pct }}</b></span>
+              {% if a.bull_signals %}<span class="sig-badge sig-bull">多 {{ a.bull_signals }}</span>{% endif %}
+              {% if a.bear_signals %}<span class="sig-badge sig-bear">空 {{ a.bear_signals }}</span>{% endif %}
+            </div>
+            <div class="layer-members">
+              {% for m in l.members %}<span class="{{ 'mem-focus' if m.focus }}">{{ m.name }}</span>{{ " · " if not loop.last }}{% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="flow-anchor">▼ 上游 · 原材料</div>
+    </section>
+
+    {# 电力链 #}
+    {% set power = analysis.layers | selectattr('group','equalto','power') | sort(attribute='flow') | list %}
+    <section class="chain-col">
+      <div class="col-head">
+        <span class="col-title">数据中心电力链</span>
+        <span class="col-flow">隐藏上游</span>
+      </div>
+      <div class="flow-anchor">▲ 数据中心 · 用电</div>
+      <div class="spine">
+        {% for l in power %}
+          {% set a = l.agg %}
+          <div class="layer" data-chg="{{ a.chg_1d if a.chg_1d is not none else '' }}">
+            <div class="layer-top">
+              <div class="layer-id">
+                <span class="layer-flow">F{{ l.flow }}</span>
+                <span class="layer-name">{{ l.name }}</span>
+              </div>
+              <span class="layer-val chg" data-chg="{{ a.chg_1d if a.chg_1d is not none else '' }}">
+                {{ a.chg_1d | pct }}</span>
+            </div>
+            <div class="layer-sub">
+              <span>5日 <b class="chg" data-chg="{{ a.chg_5d if a.chg_5d is not none else '' }}">{{ a.chg_5d | pct }}</b></span>
+              <span>20日 <b class="chg" data-chg="{{ a.chg_20d if a.chg_20d is not none else '' }}">{{ a.chg_20d | pct }}</b></span>
+              {% if a.bull_signals %}<span class="sig-badge sig-bull">多 {{ a.bull_signals }}</span>{% endif %}
+              {% if a.bear_signals %}<span class="sig-badge sig-bear">空 {{ a.bear_signals }}</span>{% endif %}
+            </div>
+            <div class="layer-desc">{{ l.desc }}</div>
+            <div class="layer-members">
+              {% for m in l.members %}<span class="{{ 'mem-focus' if m.focus }}">{{ m.name }}</span>{{ " · " if not loop.last }}{% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="flow-anchor">▼ 一次能源 · 铀/天然气</div>
+    </section>
+  </div>
+
+  {# ---------- 焦点个股 ---------- #}
+  <div class="section-label">焦点个股 · K 线与均线</div>
+  <div class="focus-panel">
+    <div class="focus-head">
+      <h3>个股走势</h3>
+      <select id="focusSelect">
+        {% for f in focus %}<option value="{{ f.symbol }}">{{ f.name }} · {{ f.symbol }}</option>{% endfor %}
+      </select>
+    </div>
+    <div id="chart"></div>
+    <div class="chart-hint">铜色=MA20 · 蓝色=MA60 · 数据为最近 120 个交易日</div>
+  </div>
+
+  {# ---------- 每日简报 ---------- #}
+  <div class="section-label">每日简报</div>
+  <div class="report">
+    {% if report %}
+      <div id="reportBody"></div>
+      <script id="reportMd" type="text/plain">{{ report.content_md }}</script>
+    {% else %}
+      <div class="empty">尚未生成简报 —— 请先运行 python run_update.py</div>
+    {% endif %}
+  </div>
+
+  <footer>
+    ChainScope · 全部基于免费延迟行情 · 仅为信息整合与信号提示，不构成投资建议<br>
+    数据可能有误差或延迟，重要决策请交叉验证
+  </footer>
+</div>
+
+<script>
+  // ---------- 涨跌着色 ----------
+  function chgClass(v){ return v>0?'up':(v<0?'down':'flat'); }
+  function heatBg(v){
+    if(v===null) return '';
+    const n=Math.max(-4,Math.min(4,v))/4;          // ±4% 封顶
+    return n>=0 ? `rgba(52,211,153,${0.06+n*0.20})`
+                : `rgba(241,100,108,${0.06+(-n)*0.20})`;
+  }
+  document.querySelectorAll('.chg').forEach(el=>{
+    const raw=el.dataset.chg;
+    const v=(raw===''||raw===undefined)?null:parseFloat(raw);
+    if(v!==null) el.classList.add(chgClass(v));
+  });
+  // 给每个产业链层卡片上热力背景
+  document.querySelectorAll('.layer').forEach(el=>{
+    const raw=el.dataset.chg;
+    const v=(raw===''||raw===undefined)?null:parseFloat(raw);
+    const bg=heatBg(v);
+    if(bg) el.style.background=bg;
+  });
+
+  // ---------- 简报渲染 ----------
+  const mdEl=document.getElementById('reportMd');
+  if(mdEl){ document.getElementById('reportBody').innerHTML = marked.parse(mdEl.textContent); }
+
+  // ---------- K 线图 ----------
+  const sel=document.getElementById('focusSelect');
+  const darkLayout={
+    paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+    font:{color:'#8595a3',family:'ui-monospace,Menlo,monospace',size:11},
+    margin:{l:48,r:16,t:10,b:34},
+    xaxis:{gridcolor:'#1c2630',rangeslider:{visible:false}},
+    yaxis:{gridcolor:'#1c2630',side:'right'},
+    showlegend:false, dragmode:false
+  };
+  function loadChart(sym){
+    if(!sym) return;
+    fetch('/api/ohlc?symbol='+encodeURIComponent(sym))
+      .then(r=>r.ok?r.json():Promise.reject())
+      .then(d=>{
+        const candle={x:d.dates,open:d.open,high:d.high,low:d.low,close:d.close,
+          type:'candlestick',name:sym,
+          increasing:{line:{color:'#34d399'}}, decreasing:{line:{color:'#f1646c'}}};
+        const ma1={x:d.dates,y:d.ma_short,type:'scatter',mode:'lines',
+          line:{color:'#c8843f',width:1.2},name:'MA20'};
+        const ma2={x:d.dates,y:d.ma_long,type:'scatter',mode:'lines',
+          line:{color:'#6ba8c4',width:1.2},name:'MA60'};
+        Plotly.newPlot('chart',[candle,ma1,ma2],darkLayout,
+          {responsive:true,displayModeBar:false});
+      })
+      .catch(()=>{document.getElementById('chart').innerHTML=
+        '<div class="empty">该标的暂无数据，请先运行 run_update.py</div>';});
+  }
+  if(sel){ loadChart(sel.value); sel.addEventListener('change',e=>loadChart(e.target.value)); }
+</script>
+</body>
+</html>

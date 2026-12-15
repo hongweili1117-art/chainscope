@@ -1,0 +1,7 @@
+# 核心依赖（刻意保持精简，降低安装出错概率）
+yfinance>=0.2.40      # 免费行情数据（美股 + 欧股 + 期货）
+pandas>=2.0           # 数据处理
+numpy>=1.24           # 数值计算
+PyYAML>=6.0           # 读取产业链定义文件
+Flask>=3.0            # 网页仪表盘
+requests>=2.31        # 可选：调用 LLM API（DeepSeek / Claude）时用
